@@ -44,7 +44,6 @@ enum State
 // 定義節拍單位 (ms)
 #define TEMPO 500 // 一拍 500ms
 
-
 // 使用 vector 替代固定陣列
 std::vector<Note> current_melody;
 
@@ -189,21 +188,21 @@ void play_melody(uint buzzer_pin, uint led_pin, const std::vector<Note> &melody_
         gpio_put(led_pin, 1);
         set_buzzer_freq(buzzer_pin, 0);
 
-        // 5. 音符間的短暫停頓，增加節奏感
+        // 音符間的短暫停頓
         sleep_ms(50);
     }
 }
 
-// 播放核心 (解耦後的調用方式)
+// 播放核心
 void play_song_by_name(std::string name, uint buzzer_pin, uint led_pin) {
     for (const auto& song : SONG_LIBRARY) {
         if (song.name == name) {
             for (const auto& note : song.notes) {
-                gpio_put(led_pin, 0); // 亮燈 (3V3 接法)
+                gpio_put(led_pin, 0); // 開燈 (3V3 接法)
                 set_buzzer_freq(buzzer_pin, parse_note(note.pitch));
                 sleep_ms(note.beats * 500);
                 
-                gpio_put(led_pin, 1); // 滅燈
+                gpio_put(led_pin, 1); // 關燈
                 set_buzzer_freq(buzzer_pin, 0);
                 sleep_ms(50);
             }
@@ -223,7 +222,7 @@ int main()
     //初始化物件
     MFRC522 mfrc522_reader(spi1,RF_CS_PIN, RF_RST_PIN);
 
-    sleep_ms(5000); // 給 Serial Monitor 一點準備時間
+    sleep_ms(5000); // 為了執行程式後可以開啟Serial Port監看
     
     // gpio_init(17);
     // gpio_set_dir(17, GPIO_OUT);
@@ -250,7 +249,7 @@ int main()
     gpio_set_function(SPI_SCK_PIN , GPIO_FUNC_SPI); // SCK 16
     gpio_set_function(SPI_MOSI_PIN, GPIO_FUNC_SPI); // MOSI 17
     
-    // CS 腳位要用軟體控制 (GPIO)
+    // CS 腳位 用軟體控制 (GPIO)
     gpio_set_function(RF_CS_PIN, GPIO_FUNC_SIO); // 強制將腳位切換回普通 IO 模式
     gpio_init(RF_CS_PIN);
     gpio_set_dir(RF_CS_PIN, GPIO_OUT);
@@ -286,24 +285,24 @@ int main()
     // --- 開機測試播放 END ---
 
 
-    //--- 進入等待模式 ---
+    // --- 進入等待模式 ---
     printf("--- 開始測試連線 ---\n");
 
-    //初始化讀到的id
+    // 初始化讀到的id
     uint8_t last_uid[10] = {0}; 
     uint8_t last_uid_size = 0;  
 
-    //先確認mfrc522的暫存器
+    // 先確認mfrc522的暫存器
     uint8_t intAntenna = mfrc522_reader.PCD_ReadRegister(0x14); // 讀取天線控制暫存器
     printf("目前天線狀態暫存器 (0x14): 0x%02X\n", intAntenna);
 
     printf("偵測到天線未開啟 (0x80)，嘗試強制注入能量...\n");
 
-    // 強制寫入 0x83 (即 0x80 | 0x03)，把天線打開
+    // 強制寫入 0x83 打開天線
     mfrc522_reader.PCD_WriteRegister(0x14, 0x83);
-    //調整增益
+    // 調整增益
     mfrc522_reader.PCD_WriteRegister(0x26, 0x48);
-    printf("調整增益為中等...\n");
+    printf("調整增益為48dB...\n");
 
     while (bool_read_card)
     {
@@ -316,9 +315,10 @@ int main()
                 sleep_ms(2);
                 mfrc522_reader.PCD_WriteRegister(0x14, 0x83);
 
-                // uint8_t tx_status1 = mfrc522_reader.PCD_ReadRegister(0x14);
-                // printf("天線狀態暫存器: %02X (如果是 83 才代表有電)\n", tx_status1);
-                uint8_t tx_status2 = mfrc522_reader.PCD_ReadRegister(0x07);
+                // uint8_t tx_status1 = mfrc522_reader.PCD_ReadRegister(0x14); //讀取0x14暫存器
+                // printf("天線狀態暫存器: %02X \n", tx_status1); //如果是 83 代表有電
+
+                uint8_t tx_status2 = mfrc522_reader.PCD_ReadRegister(0x07); //讀取0x07暫存器
                 // printf("0x07狀態2: %02X\n", tx_status2);
 
                 if (tx_status2 == 0x31)
@@ -335,22 +335,19 @@ int main()
                     }
                     else
                     {
-                        printf("狀態 31 但讀取失敗，檢查時序或增益。\r\n");
+                        printf("狀態 31 但讀取失敗，請檢查時序或增益。\r\n");//就不會切換state
 
                     }
                 }
                 else
                 {
-                    printf("卡片沒有醒。\n");
-
+                    printf("卡片沒有被叫醒。\n");//就不會切換state
                 }
                 
             }
-            
             else
             {
-                printf("找不到卡片\r\n");
-                //就不會切換state
+                printf("找不到卡片\r\n");//就不會切換state
 
             }
         }
@@ -368,9 +365,9 @@ int main()
         }
         }
         
-        // 1. 檢查是否有新卡片進入感應區
+    
 
-        sleep_ms(1000); // 稍微緩衝，不要讓 CPU 跑太兇
+        sleep_ms(1000); // 作緩衝，降低運作頻率
     }
 
     printf("已跳出while\r\n");

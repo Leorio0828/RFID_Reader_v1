@@ -65,33 +65,32 @@ bool MFRC522::PICC_ReadCardSerial() {
     PCD_WriteRegister(0x14, 0x83); 
     PCD_WriteRegister(0x26, 0x70); // 先用最大增益測
     
-    uint8_t buffer[9]; // 準備大一點的空間
-    memset(buffer, 0, sizeof(buffer)); // 1. 先清空「碗」，確保沒有殘留
+    uint8_t buffer[9]; // 
+    memset(buffer, 0, sizeof(buffer)); // 1. 先清空緩衝區，確保沒有殘留
     
     uint8_t bufferSize = sizeof(buffer);
     
-    // 1. 停止目前的任何指令，讓晶片回到 IDLE 狀態
+    // 停止目前的任何指令，讓晶片回到 IDLE 狀態
     PCD_WriteRegister(0x01, 0x00); // CommandReg = PCD_Idle
 
-    // 2. 清空 FIFO 緩衝區 (設定 FIFOLevelReg 的第 7 位元)
+    // 清空 FIFO 緩衝區 
     uint8_t currentFIFO = PCD_ReadRegister(0x0A); // FIFOLevelReg
     //PCD_WriteRegister(0x0A, currentFIFO | 0x80); // FlushBuffer = 1
 
     PCD_WriteRegister(0x0A, 0x80); // FlushBuffer = 1
 
-    // 3. 準備發送指令
+    // 準備發送指令
     buffer[0] = 0x93; // PICC_CMD_SEL_CL1
     buffer[1] = 0x20; // NVB: 讀取全部位元
 
 
     sleep_us(50);
-    // 4. 呼叫底層通訊：發送 buffer 前 2 byte，接收回傳到 buffer 剩餘空間
-    // 注意：這裡我們讓接收也放在 buffer，但我們會從 Raw Data 去看它的偏移
+    // 呼叫底層通訊：發送 buffer 前 2 byte，接收回傳到 buffer 剩餘空間
     if (PCD_CommunicateWithPICC(0x0C, 0x00, buffer, 2, buffer, &bufferSize)) {
         
-        // 確保 MFRC522 已經把所有的 UID Bit 都搬進 FIFO 了
+        // 確保 MFRC522 已經把所有的 UID Bit 都搬進 FIFO 
          sleep_ms(1);
-        // Debug用
+        // 秀出讀到的Raw Data 作Debug用
         printf("Raw Data (Size:%d): ", bufferSize);
         for(int k=0; k<bufferSize; k++) printf("%02X ", buffer[k]);
         printf("\n");
@@ -100,8 +99,7 @@ bool MFRC522::PICC_ReadCardSerial() {
         if (bufferSize >= 4) {
                 uid.size = 4;
                 for (int i = 0; i < 4; i++) {
-                    // 確保這裡的 + 是半形的，且 i 已經在 for 迴圈中定義
-                    // 我們先嘗試從 buffer[1] 開始抓，因為你的 Raw Data 第一位是 20 (指令殘留)
+                   
                     uid.uidByte[i] = buffer[i+2]; 
             }
             return true;
