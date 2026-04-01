@@ -74,12 +74,12 @@ uint8_t mfrc522_read_reg(uint8_t reg) {
 
 // 檢查版本號以判定是否初始化成功
 bool check_rfid_connection() {
-    uint8_t ver = mfrc522_read_reg(0x37); // 0x37 ： VersionReg 地址
-    if (ver == 0x00 || ver == 0xFF) {
-        printf("ver 0x%02X, ❌ RFID 模組連線失敗！請檢查接線。\n",ver);
+    uint8_t reg_ver = mfrc522_read_reg(0x37); // 0x37 ： VersionReg 地址
+    if (reg_ver == 0x00 || reg_ver == 0xFF) {
+        printf("ver 0x%02X, ❌ RFID 模組連線失敗！請檢查接線。\n",reg_ver);
         return false;
     } else {
-        printf("✅ 成功連線到 RC522！韌體版本: 0x%02X\n", ver);
+        printf("✅ 成功連線到 RC522！韌體版本: 0x%02X\n", reg_ver);
         return true;
     }
 }
