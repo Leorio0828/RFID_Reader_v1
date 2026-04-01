@@ -55,52 +55,52 @@ bool MFRC522::PICC_IsNewCardPresent() {
     PCD_WriteRegister(0x01, 0x00); // Idle
     PCD_WriteRegister(0x04, 0x7F); // Clear IRQ
     PCD_WriteRegister(0x0A, 0x80); // Flush FIFO
-    return PCD_CommunicateWithPICC(0x0C, 0x30, &cmd, 1, bufferATQA, &bufferSize);
+    bool status = PCD_CommunicateWithPICC(0x0C, 0x30, &cmd, 1, bufferATQA, &bufferSize);
+
+    printf("ATQA Size: %d, Data: %02X %02X\n", bufferSize, bufferATQA[0], bufferATQA[1]);
+
+    if (bufferSize == 2) {
+        // 1. 排除純雜訊 (01 01)
+        if (bufferATQA[0] == bufferATQA[1]) return false;
+
+        // 2. 捕捉關鍵訊號 (只要尾數是 29，或是 00 開頭)
+        if (bufferATQA[1] == 0x29 || bufferATQA[0] == 0x00) {
+            printf("🎯 捕捉到有效特徵: %02X %02X，強制啟動讀取...\n", bufferATQA[0], bufferATQA[1]);
+            return true; 
+        }
+    }
+    return false;
 }
 
 bool MFRC522::PICC_ReadCardSerial() {
+    // 1. 基本重置與清空
+    PCD_WriteRegister(0x01, 0x00); // PCD_Idle
+    PCD_WriteRegister(0x0A, 0x80); // Flush FIFO
+    PCD_WriteRegister(0x0D, 0x00); // BitFramingReg: 清除所有特殊位元
     
-    PCD_WriteRegister(0x0D, 0x00); // BitFramingReg: 關閉所有特殊位元處理
-    // 1. 強制確保硬體處於發射狀態
-    PCD_WriteRegister(0x14, 0x83); 
-    PCD_WriteRegister(0x26, 0x70); // 先用最大增益測
-    
-    uint8_t buffer[9]; // 
-    memset(buffer, 0, sizeof(buffer)); // 1. 先清空緩衝區，確保沒有殘留
-    
+    uint8_t buffer[9]; 
     uint8_t bufferSize = sizeof(buffer);
     
-    // 停止目前的任何指令，讓晶片回到 IDLE 狀態
-    PCD_WriteRegister(0x01, 0x00); // CommandReg = PCD_Idle
-
-    // 清空 FIFO 緩衝區 
-    uint8_t currentFIFO = PCD_ReadRegister(0x0A); // FIFOLevelReg
-    //PCD_WriteRegister(0x0A, currentFIFO | 0x80); // FlushBuffer = 1
-
-    PCD_WriteRegister(0x0A, 0x80); // FlushBuffer = 1
-
-    // 準備發送指令
+    // 2. 準備標準的 Anti-collision 指令 (ISO14443A)
     buffer[0] = 0x93; // PICC_CMD_SEL_CL1
-    buffer[1] = 0x20; // NVB: 讀取全部位元
+    buffer[1] = 0x20; // NVB: 7位元全部讀取 (全選)
 
-
-    sleep_us(50);
-    // 呼叫底層通訊：發送 buffer 前 2 byte，接收回傳到 buffer 剩餘空間
+    // 3. 執行通訊 (使用 Transceive 指令 0x0C)
+    // 我們發送 2 byte (0x93, 0x20)，期待收到 UID (4-5 bytes) + BCC
     if (PCD_CommunicateWithPICC(0x0C, 0x00, buffer, 2, buffer, &bufferSize)) {
         
-        // 確保 MFRC522 已經把所有的 UID Bit 都搬進 FIFO 
-         sleep_ms(1);
-        // 秀出讀到的Raw Data 作Debug用
-        printf("Raw Data (Size:%d): ", bufferSize);
+        // Debug: 如果想看數據，先讀完再印
+        /*
+        printf("UID Raw(%d): ", bufferSize);
         for(int k=0; k<bufferSize; k++) printf("%02X ", buffer[k]);
         printf("\n");
-        // ----------------------------
+        */
 
+        // 4. 檢查回傳長度 (UID 通常是 4 byte，加上 1 byte Checksum)
         if (bufferSize >= 4) {
-                uid.size = 4;
-                for (int i = 0; i < 4; i++) {
-                   
-                    uid.uidByte[i] = buffer[i+2]; 
+            uid.size = 4;
+            for (int i = 0; i < 4; i++) {
+                uid.uidByte[i] = buffer[i]; // 注意：通常是從 index 0 開始
             }
             return true;
         }
